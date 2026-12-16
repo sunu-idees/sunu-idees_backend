@@ -1,0 +1,23 @@
+# Environnement virtuel
+.venv/
+
+# Variables d'environnement
+.env
+.env.*
+
+# Fichiers Python
+__pycache__/
+*.py[cod]
+
+# Base de données locale
+db.sqlite3
+
+# Fichiers générés par Django
+staticfiles/
+media/
+
+# Éditeur
+.vscode/
+
+# Logs
+*.log
