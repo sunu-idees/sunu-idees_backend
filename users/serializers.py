@@ -54,3 +54,11 @@ class RegisterSerializer(serializers.ModelSerializer):
         validated_data.pop('confirm_password')
 
         return User.objects.create_user(**validated_data)
+
+
+
+class ProfileSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ['id', 'first_name', 'last_name', 'email']
+        read_only_fields = fields
