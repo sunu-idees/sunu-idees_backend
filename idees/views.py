@@ -11,6 +11,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from .permissions import IsAuthor
+from rest_framework.pagination import PageNumberPagination
 
 
 class CategorieListView(generics.ListAPIView):
@@ -53,10 +54,17 @@ class IdeeQuerySetMixin:
         return queryset
 
 
+class IdeePagination(PageNumberPagination):
+    """Limite l'affichage des idées à quatre publications par page."""
+
+    page_size = 4
+
+
 class IdeeListCreateView(IdeeQuerySetMixin, generics.ListCreateAPIView):
     """Permet de consulter le mur public et de publier une idée"""
 
     serializer_class = IdeeSerializer
+    pagination_class = IdeePagination
     permission_classes = [IsAuthenticatedOrReadOnly]
 
     def get_queryset(self):
