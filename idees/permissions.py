@@ -7,11 +7,14 @@ class IsAuthor(BasePermission):
     message = "Vous ne pouvez pas modifier ou supprimer cette idée."
 
     def has_object_permission(self, request, view, obj):
-        """Vérifie les droits de l'utilisateur sur l'idée concernée"""
+        """Autorise la lecture publique et protège les idées traitées."""
 
-        # Autoriser les opérations de consultation.
+        # Autoriser la consultation de toutes les idées.
         if request.method in SAFE_METHODS:
             return True
 
-        # Réserver les opérations d'écriture à l'auteur.
+        # Interdire la modification et la suppression des idées traitées.
+        if obj.archivee:
+            return False
+
         return obj.auteur_id == request.user.id

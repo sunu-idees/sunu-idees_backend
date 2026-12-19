@@ -31,10 +31,8 @@ class IdeeQuerySetMixin:
 
         user = self.request.user
 
-        # Charger les catégories et compter les likes sans requêtes N+1.
-        queryset = Idee.objects.filter(
-            archivee=False
-        ).select_related('categorie').annotate(
+        # Charger les catégories et compter les likes en une seule requête SQL.
+        queryset = Idee.objects.select_related('categorie').annotate(
             nombre_likes=Count('likes')
         ).order_by('-created_at', '-id')
 
@@ -60,6 +58,18 @@ class IdeeListCreateView(IdeeQuerySetMixin, generics.ListCreateAPIView):
 
     serializer_class = IdeeSerializer
     permission_classes = [IsAuthenticatedOrReadOnly]
+
+    def get_queryset(self):
+        """Filtre les idées selon leur statut d'archivage."""
+
+        queryset = super().get_queryset()
+
+        # Afficher les idées actives par défaut.
+        archivee = self.request.query_params.get(
+            'archivee', 'false'
+        ).lower() == 'true'
+
+        return queryset.filter(archivee=archivee)
 
     def perform_create(self, serializer):
         """Associe automatiquement l'idée à l'utilisateur connecté"""
