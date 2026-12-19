@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from .permissions import IsAuthor
 from rest_framework.pagination import PageNumberPagination
+from rest_framework.exceptions import ValidationError
 
 
 class CategorieListView(generics.ListAPIView):
@@ -77,7 +78,28 @@ class IdeeListCreateView(IdeeQuerySetMixin, generics.ListCreateAPIView):
             'archivee', 'false'
         ).lower() == 'true'
 
-        return queryset.filter(archivee=archivee)
+        # Filtrer les idées selon leur statut d'archivage.
+        queryset = queryset.filter(archivee=archivee)
+
+        # Récupérer la catégorie sélectionnée dans le filtre du frontend.
+        categorie_id = self.request.query_params.get('categorie')
+
+        # Appliquer le filtre uniquement si une catégorie est renseignée.
+        if categorie_id is not None:
+            # Vérifier que l'identifiant est un entier positif valide.
+            if (
+                not categorie_id.isascii()
+                or not categorie_id.isdigit()
+                or len(categorie_id) > 19
+                or not 1 <= int(categorie_id) <= 2**63 - 1
+            ):
+                raise ValidationError({
+                    'categorie': "L'identifiant de la catégorie est invalide."
+                })
+
+            queryset = queryset.filter(categorie_id=int(categorie_id))
+
+        return queryset
 
     def perform_create(self, serializer):
         """Associe automatiquement l'idée à l'utilisateur connecté"""
