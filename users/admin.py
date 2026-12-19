@@ -6,6 +6,7 @@ from .models import User
 
 @admin.register(User)
 class CustomUserAdmin(UserAdmin):
+    """Personnalise l'administration des utilisateurs pour une authentification par e-mail"""
     list_display = (
         'email', 'first_name', 'last_name',
         'is_staff', 'is_active'
@@ -14,6 +15,7 @@ class CustomUserAdmin(UserAdmin):
     search_fields = ('email', 'first_name', 'last_name')
     ordering = ('email',)
 
+    # Organiser les champs du formulaire de modification d'un utilisateur.
     fieldsets = (
         (None, {
             'fields': ('email', 'password')
@@ -31,7 +33,8 @@ class CustomUserAdmin(UserAdmin):
             'fields': ('last_login', 'date_joined')
         }),
     )
-
+    
+    # Adapter le formulaire de création au modèle utilisateur sans username.
     add_fieldsets = (
         (None, {
             'fields': (

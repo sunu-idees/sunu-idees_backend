@@ -5,10 +5,14 @@ from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# Charger les variables d'environnement depuis le fichier .env.
 load_dotenv(BASE_DIR / '.env')
 
+# Récupérer la clé secrète depuis l'environnement pour éviter
+# son exposition dans le code source.
 SECRET_KEY = os.environ['SECRET_KEY']
 
+# Désactiver le mode débogage par défaut si la variable est absente.
 DEBUG = os.getenv('DEBUG', 'False').lower() == 'true'
 
 ALLOWED_HOSTS = []
@@ -66,8 +70,8 @@ TEMPLATES = [
 WSGI_APPLICATION = 'config.wsgi.application'
 
 
-# Database
-
+#Database
+# Configurer la connexion à PostgreSQL à partir des variables d'environnement.
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
@@ -126,18 +130,22 @@ MAILERS = {
     },
 }
 
-# Configuration de l'authentification JWT
+# Utiliser JWT comme mécanisme d'authentification par défaut de l'API REST.
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ),
 }
 
-# Configuration des jetons JWT
+# Définir la durée de validité des jetons et leur renouvellement sécurisé.
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=15),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
+
+    # Générer un nouveau refresh token à chaque renouvellement.
     'ROTATE_REFRESH_TOKENS': True,
+
+    # Révoquer l'ancien refresh token pour empêcher sa réutilisation.
     'BLACKLIST_AFTER_ROTATION': True,
     'AUTH_HEADER_TYPES': ('Bearer',),
 }
