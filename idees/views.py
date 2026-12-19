@@ -74,12 +74,15 @@ class IdeeListCreateView(IdeeQuerySetMixin, generics.ListCreateAPIView):
         queryset = super().get_queryset()
 
         # Afficher les idées actives par défaut.
-        archivee = self.request.query_params.get(
-            'archivee', 'false'
-        ).lower() == 'true'
+        archivee = self.request.query_params.get('archivee', 'false').lower()
 
-        # Filtrer les idées selon leur statut d'archivage.
-        queryset = queryset.filter(archivee=archivee)
+        # Refuser les valeurs de filtrage invalides.
+        if archivee not in ['true', 'false']:
+            raise ValidationError({
+                'archivee': 'Le paramètre doit être true ou false.'
+            })
+
+        queryset = queryset.filter(archivee=archivee == 'true')
 
         # Récupérer la catégorie sélectionnée dans le filtre du frontend.
         categorie_id = self.request.query_params.get('categorie')
