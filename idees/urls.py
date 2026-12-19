@@ -4,6 +4,7 @@ from .views import (
     IdeeListCreateView,
     IdeeDetailView,
     LikeView,
+    MesIdeesView
 )
 
 urlpatterns = [
@@ -11,4 +12,5 @@ urlpatterns = [
     path('idees/', IdeeListCreateView.as_view(), name='idee-list-create'),
     path('idees/<int:pk>/like/', LikeView.as_view(), name='idee-like'),
     path('idees/<int:pk>/', IdeeDetailView.as_view(), name='idee-detail'),
+    path('mes-idees/', MesIdeesView.as_view(), name='mes-idees'),
 ]

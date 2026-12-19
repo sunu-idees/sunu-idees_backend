@@ -106,6 +106,37 @@ class IdeeListCreateView(IdeeQuerySetMixin, generics.ListCreateAPIView):
         serializer.save(auteur=self.request.user)
 
 
+class MesIdeesView(IdeeQuerySetMixin, generics.ListAPIView):
+    """Retourne les publications de l'utilisateur connecté."""
+
+    serializer_class = IdeeSerializer
+    pagination_class = IdeePagination
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        """Filtre les idées par auteur et éventuellement par statut."""
+
+        # Récupérer uniquement les idées de l'utilisateur connecté.
+        queryset = super().get_queryset().filter(
+            auteur=self.request.user
+        )
+
+        archivee = self.request.query_params.get('archivee')
+
+        # En l'absence de filtre, retourner toutes ses publications.
+        if archivee is not None:
+            if archivee.lower() not in ['true', 'false']:
+                raise ValidationError({
+                    'archivee': 'Le paramètre doit être true ou false.'
+                })
+
+            queryset = queryset.filter(
+                archivee=archivee.lower() == 'true'
+            )
+
+        return queryset
+    
+
 class IdeeDetailView(
         IdeeQuerySetMixin,
         generics.RetrieveUpdateDestroyAPIView
