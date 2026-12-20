@@ -1,280 +1,137 @@
+"""Tests de l'inscription, de la connexion, du profil et des JWT."""
 from rest_framework.test import APITestCase
-from rest_framework import status
+
 from .models import User
 
 
 class InscriptionTestCase(APITestCase):
-    """Tests de l'inscription des utilisateurs."""
-
     def setUp(self):
-        """Préparer les données nécessaires avant chaque test."""
-
         self.url = "/api/auth/register/"
+        self.donnees = dict(first_name="Aminata", last_name="Ndiaye",
+                            email="aminata@example.com", password="SunuTest@2026!",
+                            confirm_password="SunuTest@2026!")
 
-        self.donnees = {
-            "first_name": "Aminata",
-            "last_name": "Ndiaye",
-            "email": "aminata@example.com",
-            "password": "SunuTest@2026!",
-            "confirm_password": "SunuTest@2026!"
-        }
+    def inscrire(self, donnees):
+        return self.client.post(self.url, donnees, format="json")
+
+    def verifier_refus(self, champ):
+        reponse = self.inscrire(self.donnees)
+        self.assertEqual(reponse.status_code, 400, reponse.data)
+        self.assertIn(champ, reponse.data)
 
     def test_inscription_reussie(self):
-        """Vérifier qu'un utilisateur peut créer un compte."""
-
-        # Envoyer une requête POST avec des données valides
-        response = self.client.post(
-            self.url,
-            self.donnees,
-            format="json"
-        )
-
-        # Vérifier le statut HTTP de la réponse
-        self.assertEqual(
-            response.status_code,
-            status.HTTP_201_CREATED
-        )
-
-        # Vérifier que l'utilisateur existe dans la base de test
-        self.assertTrue(
-            User.objects.filter(email=self.donnees["email"]).exists()
-        )
+        r = self.inscrire(self.donnees)
+        self.assertEqual(r.status_code, 201, r.data)
+        compte = User.objects.get(email=self.donnees["email"])
+        self.assertTrue(compte.check_password(self.donnees["password"]))
+        self.assertNotIn("password", r.data)
+        self.assertNotIn("confirm_password", r.data)
 
     def test_inscription_email_existant(self):
-        """Vérifier que deux comptes ne peuvent pas avoir le même email."""
-
-        # Créer un premier utilisateur
-        User.objects.create_user(
-            email=self.donnees["email"],
-            password=self.donnees["password"],
-            first_name=self.donnees["first_name"],
-            last_name=self.donnees["last_name"]
-        )
-
-        # Tenter une inscription avec la même adresse email
-        response = self.client.post(
-            self.url,
-            self.donnees,
-            format="json"
-        )
-
-        # Vérifier que l'inscription est refusée
-        self.assertEqual(
-            response.status_code,
-            status.HTTP_400_BAD_REQUEST
-        )
-
-        # Vérifier que l'erreur concerne l'adresse email
-        self.assertIn("email", response.data)
-
-        # Vérifier qu'aucun doublon n'a été enregistré
+        self.assertEqual(self.inscrire(self.donnees).status_code, 201)
+        self.verifier_refus("email")
         self.assertEqual(User.objects.count(), 1)
 
-
     def test_mots_de_passe_differents(self):
-        """Vérifier que les mots de passe doivent correspondre."""
-
-        # Modifier uniquement la confirmation du mot de passe
-        self.donnees["confirm_password"] = "AutrePassword@2026!"
-
-        # Envoyer la requête d'inscription
-        response = self.client.post(
-            self.url,
-            self.donnees,
-            format="json"
-        )
-
-        # Vérifier que l'inscription est refusée
-        self.assertEqual(
-            response.status_code,
-            status.HTTP_400_BAD_REQUEST
-        )
-
-        # Vérifier que l'erreur concerne la confirmation
-        self.assertIn("confirm_password", response.data)
-
-        # Vérifier qu'aucun utilisateur n'a été créé
-        self.assertEqual(User.objects.count(), 0)
-
+        self.donnees["confirm_password"] = "AutreTest@2026!"
+        self.verifier_refus("confirm_password")
+        self.assertFalse(User.objects.exists())
 
     def test_mot_de_passe_faible(self):
-        """Vérifier qu'un mot de passe faible est refusé."""
-
-        # Utiliser un mot de passe trop court et entièrement numérique
-        self.donnees["password"] = "123"
-        self.donnees["confirm_password"] = "123"
-
-        response = self.client.post(
-            self.url,
-            self.donnees,
-            format="json"
-        )
-
-        # Vérifier que l'inscription est refusée
-        self.assertEqual(
-            response.status_code,
-            status.HTTP_400_BAD_REQUEST
-        )
-
-        # Vérifier que l'erreur concerne le mot de passe
-        self.assertIn("password", response.data)
-
-        # Vérifier qu'aucun utilisateur n'a été créé
-        self.assertEqual(User.objects.count(), 0)
-
+        self.donnees["password"] = self.donnees["confirm_password"] = "123"
+        self.verifier_refus("password")
+        self.assertFalse(User.objects.exists())
 
     def test_champs_obligatoires_manquants(self):
-        """Vérifier que tous les champs obligatoires sont contrôlés."""
-
-        # Envoyer une requête sans données
-        response = self.client.post(
-            self.url,
-            {},
-            format="json"
-        )
-
-        # Vérifier que l'inscription est refusée
-        self.assertEqual(
-            response.status_code,
-            status.HTTP_400_BAD_REQUEST
-        )
-
-        # Vérifier la présence d'une erreur pour chaque champ obligatoire
+        r = self.inscrire({})
+        self.assertEqual(r.status_code, 400)
         for champ in self.donnees:
-            self.assertIn(champ, response.data)
-
-        # Vérifier qu'aucun utilisateur n'a été créé
-        self.assertEqual(User.objects.count(), 0)
+            self.assertIn(champ, r.data)
+        self.assertFalse(User.objects.exists())
 
 
 class ConnexionTestCase(APITestCase):
-    """Tests de connexion des utilisateurs avec JWT."""
-
     def setUp(self):
-        """Créer un utilisateur avant chaque test de connexion."""
-
         self.url = "/api/auth/login/"
-
-        self.donnees = {
-            "email": "aminata@example.com",
-            "password": "SunuTest@2026!"
-        }
-
-        # Créer un utilisateur dans la base de test
+        self.donnees = dict(email="aminata@example.com", password="SunuTest@2026!")
         self.user = User.objects.create_user(
-            first_name="Aminata",
-            last_name="Ndiaye",
-            email=self.donnees["email"],
-            password=self.donnees["password"]
+            first_name="Aminata", last_name="Ndiaye", **self.donnees
         )
+
+    def connecter(self):
+        return self.client.post(self.url, self.donnees, format="json")
+
+    def verifier_refus(self, code=401):
+        r = self.connecter()
+        self.assertEqual(r.status_code, code)
+        self.assertNotIn("access", r.data)
+        self.assertNotIn("refresh", r.data)
+        return r
 
     def test_connexion_reussie(self):
-        """Vérifier qu'un utilisateur peut se connecter et obtenir ses tokens."""
-
-        # Envoyer les identifiants de connexion
-        response = self.client.post(
-            self.url,
-            self.donnees,
-            format="json"
-        )
-
-        # Vérifier que la connexion est réussie
-        self.assertEqual(
-            response.status_code,
-            status.HTTP_200_OK
-        )
-
-        # Vérifier la présence des deux tokens JWT
-        self.assertIn("access", response.data)
-        self.assertIn("refresh", response.data)
+        r = self.connecter()
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.data["access"])
+        self.assertTrue(r.data["refresh"])
 
     def test_mot_de_passe_incorrect(self):
-        """Vérifier que la connexion échoue avec un mauvais mot de passe."""
-
-        # Modifier uniquement le mot de passe envoyé
-        self.donnees["password"] = "MauvaisPassword@2026!"
-
-        response = self.client.post(
-            self.url,
-            self.donnees,
-            format="json"
-        )
-
-        # Vérifier que l'authentification est refusée
-        self.assertEqual(
-            response.status_code,
-            status.HTTP_401_UNAUTHORIZED
-        )
-
-        # Vérifier qu'aucun token n'est retourné
-        self.assertNotIn("access", response.data)
-        self.assertNotIn("refresh", response.data)
+        self.donnees["password"] = "AutreTest@2026!"
+        self.verifier_refus()
 
     def test_email_inexistant(self):
-        """Vérifier que la connexion échoue avec un email inconnu."""
-
-        # Utiliser une adresse email inexistante
-        self.donnees["email"] = "inconnu@example.com"
-
-        response = self.client.post(
-            self.url,
-            self.donnees,
-            format="json"
-        )
-
-        # Vérifier que l'authentification est refusée
-        self.assertEqual(
-            response.status_code,
-            status.HTTP_401_UNAUTHORIZED
-        )
-
-        # Vérifier qu'aucun token n'est retourné
-        self.assertNotIn("access", response.data)
-        self.assertNotIn("refresh", response.data)
+        self.donnees["email"] = "absent@example.com"
+        self.verifier_refus()
 
     def test_compte_desactive(self):
-        """Vérifier qu'un utilisateur désactivé ne peut pas se connecter."""
-
-        # Désactiver le compte utilisateur
         self.user.is_active = False
         self.user.save(update_fields=["is_active"])
-
-        response = self.client.post(
-            self.url,
-            self.donnees,
-            format="json"
-        )
-
-        # Vérifier que la connexion est refusée
-        self.assertEqual(
-            response.status_code,
-            status.HTTP_401_UNAUTHORIZED
-        )
-
-        # Vérifier qu'aucun token n'est retourné
-        self.assertNotIn("access", response.data)
-        self.assertNotIn("refresh", response.data)
+        self.verifier_refus()
 
     def test_champs_connexion_manquants(self):
-        """Vérifier que l'email et le mot de passe sont obligatoires."""
+        self.donnees = {}
+        r = self.verifier_refus(400)
+        self.assertIn("email", r.data)
+        self.assertIn("password", r.data)
 
-        # Envoyer une requête sans identifiants
-        response = self.client.post(
-            self.url,
-            {},
-            format="json"
+
+class JWTTestCase(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="test@example.com", password="SunuTest@2026!",
+            first_name="Aminata", last_name="Ndiaye"
         )
+        login = self.client.post("/api/auth/login/", {
+            "email": self.user.email, "password": "SunuTest@2026!"
+        }, format="json")
+        self.assertEqual(login.status_code, 200)
+        self.access = login.data["access"]
+        self.refresh = login.data["refresh"]
 
-        # Vérifier que la requête est invalide
-        self.assertEqual(
-            response.status_code,
-            status.HTTP_400_BAD_REQUEST
-        )
+    def renouveler(self, jeton):
+        return self.client.post("/api/auth/refresh/", {"refresh": jeton}, format="json")
 
-        # Vérifier les erreurs sur les champs obligatoires
-        self.assertIn("email", response.data)
-        self.assertIn("password", response.data)
+    def test_rotation_et_revocation(self):
+        r = self.renouveler(self.refresh)
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.data["access"])
+        self.assertNotEqual(r.data["refresh"], self.refresh)
+        self.assertEqual(self.renouveler(self.refresh).status_code, 401)
+        self.assertEqual(self.renouveler(r.data["refresh"]).status_code, 200)
 
-        # Vérifier qu'aucun token n'est retourné
-        self.assertNotIn("access", response.data)
-        self.assertNotIn("refresh", response.data)
+    def test_deconnexion(self):
+        r = self.client.post("/api/auth/logout/", {"refresh": self.refresh}, format="json")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(self.renouveler(self.refresh).status_code, 401)
+
+    def test_jeton_invalide(self):
+        self.assertEqual(self.renouveler("invalide").status_code, 401)
+
+    def test_profil_prive(self):
+        self.assertEqual(self.client.get("/api/auth/profile/").status_code, 401)
+
+    def test_profil_connecte(self):
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.access}")
+        r = self.client.get("/api/auth/profile/")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data["email"], self.user.email)
+        self.assertNotIn("password", r.data)
