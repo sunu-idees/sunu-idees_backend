@@ -4,6 +4,7 @@
 # Variables d'environnement
 .env
 .env.*
+!.env.example
 
 # Fichiers Python
 __pycache__/

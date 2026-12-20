@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from .models import Categorie, Idee
-
+from .services import classifier_idee
 
 class CategorieSerializer(serializers.ModelSerializer):
     """Expose l'identifiant et le nom des catégories en lecture seule"""
@@ -16,14 +16,14 @@ class IdeeSerializer(serializers.ModelSerializer):
     # Afficher les informations de la catégorie dans la réponse JSON.
     categorie = CategorieSerializer(read_only=True)
 
-    # Accepter uniquement les catégories actives.
+    # Accepter une catégorie active ou laisser l'IA la déterminer.
     categorie_id = serializers.PrimaryKeyRelatedField(
         queryset=Categorie.objects.filter(is_active=True),
         source='categorie',
         write_only=True,
+        required=False,
         error_messages={
             'does_not_exist': 'Cette catégorie est inexistante ou désactivée.',
-            'required': 'Veuillez sélectionner une catégorie.',
             'incorrect_type': 'Identifiant de catégorie invalide.'
         }
     )
@@ -59,6 +59,36 @@ class IdeeSerializer(serializers.ModelSerializer):
             'created_at',
             'updated_at',
         ]
+
+    def validate(self, attrs):
+        """Détermine automatiquement la catégorie lors de la création."""
+
+        # Classifier uniquement les nouvelles idées sans catégorie.
+        if self.instance is None and 'categorie' not in attrs:
+
+            categorie_id = classifier_idee(
+                attrs['titre'],
+                attrs['description']
+            )
+
+            # Vérifier que la catégorie proposée est toujours active.
+            categorie = Categorie.objects.filter(
+                id=categorie_id,
+                is_active=True
+            ).first()
+
+            if not categorie:
+                raise serializers.ValidationError({
+                    'categorie_id': (
+                        "Classification impossible. "
+                        "Veuillez sélectionner une catégorie active."
+                    )
+                })
+
+            # Ajouter la catégorie aux données validées.
+            attrs['categorie'] = categorie
+
+        return attrs
 
     def get_est_auteur(self, obj):
         """Vérifie si l'idée appartient à l'utilisateur connecté."""

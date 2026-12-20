@@ -149,3 +149,14 @@ SIMPLE_JWT = {
     'BLACKLIST_AFTER_ROTATION': True,
     'AUTH_HEADER_TYPES': ('Bearer',),
 }
+
+# Configuration du service de classification automatique des idées.
+OPENROUTER_API_KEY = os.getenv('OPENROUTER_API_KEY')
+OPENROUTER_MODEL = os.getenv('OPENROUTER_MODEL', 'openrouter/free')
+OPENROUTER_URL = os.getenv(
+    'OPENROUTER_URL',
+    'https://openrouter.ai/api/v1/chat/completions'
+)
+
+# Modèle de secours en cas d'échec du modèle principal
+OPENROUTER_FALLBACK_MODEL = os.getenv("OPENROUTER_FALLBACK_MODEL")
