@@ -154,6 +154,18 @@ Les listes paginées renvoient `count`, `next`, `previous` et `results`. Chaque 
 
 Le backend accepte en développement les origines `http://localhost:4200` et `http://127.0.0.1:4200`. Configurer Angular pour appeler `http://127.0.0.1:8000/api/`. Les routes protégées exigent toujours un jeton JWT.
 
+## Documentation interactive de l'API
+
+La documentation est générée automatiquement avec drf-spectacular.
+
+- [Swagger UI](http://127.0.0.1:8000/api/docs/)
+- [Redoc](http://127.0.0.1:8000/api/redoc/)
+- [Schéma OpenAPI](http://127.0.0.1:8000/api/schema/)
+
+Swagger UI permet de consulter les endpoints, de tester les requêtes
+HTTP et de s'authentifier avec un access token JWT via le bouton
+Authorize.
+
 ## Tests
 
 Dans un terminal ouvert à la racine du backend avec l’environnement virtuel actif, exécuter la suite complète ou une seule application.

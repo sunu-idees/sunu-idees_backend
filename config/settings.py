@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     'rest_framework',
     'rest_framework_simplejwt.token_blacklist',
     'corsheaders',
+    'drf_spectacular',
 
     # Applications locales
     'users',
@@ -137,6 +138,7 @@ REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ),
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
 }
 
 # Définir la durée de validité des jetons et leur renouvellement sécurisé.
@@ -168,3 +170,19 @@ CORS_ALLOWED_ORIGINS = [
     "http://localhost:4200",
     "http://127.0.0.1:4200",
 ]
+
+# Configuration de la documentation OpenAPI
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'Sunu-Idées API',
+    'DESCRIPTION': (
+        "API REST de gestion d'une boîte à idées collaborative "
+        "avec authentification JWT, anonymat et classification "
+        "automatique par intelligence artificielle."
+    ),
+    'VERSION': '1.0.0',
+    'SERVE_INCLUDE_SCHEMA': False,
+    'CONTACT': {
+        'name': 'Dado Watt',
+        'url': 'https://github.com/Dadowatt',
+    },
+}

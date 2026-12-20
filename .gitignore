@@ -22,3 +22,6 @@ media/
 
 # Logs
 *.log
+
+# Schéma OpenAPI généré localement
+schema.yml

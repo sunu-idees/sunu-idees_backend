@@ -13,7 +13,13 @@ from rest_framework.response import Response
 from .permissions import IsAuthor
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.exceptions import ValidationError
-
+from drf_spectacular.utils import (
+    extend_schema,
+    extend_schema_view,
+    OpenApiParameter,
+    OpenApiResponse,
+)
+from drf_spectacular.types import OpenApiTypes
 
 class CategorieListView(generics.ListAPIView):
     """Retourne la liste des catégories actives accessible à tous les visiteurs"""
@@ -60,7 +66,36 @@ class IdeePagination(PageNumberPagination):
 
     page_size = 4
 
-
+@extend_schema_view(
+    get=extend_schema(
+        summary="Consulter le mur des idées",
+        description="Retourne les idées avec pagination et filtres.",
+        parameters=[
+            OpenApiParameter(
+                name="categorie",
+                type=OpenApiTypes.INT,
+                location=OpenApiParameter.QUERY,
+                required=False,
+                description="Identifiant de la catégorie."
+            ),
+            OpenApiParameter(
+                name="archivee",
+                type=OpenApiTypes.BOOL,
+                location=OpenApiParameter.QUERY,
+                required=False,
+                description="Afficher les idées archivées ou actives.",
+                default=False
+            ),
+        ]
+    ),
+    post=extend_schema(
+        summary="Publier une nouvelle idée",
+        description=(
+            "Si aucune catégorie n'est renseignée, "
+            "l'IA détermine automatiquement la catégorie."
+        )
+    )
+)
 class IdeeListCreateView(IdeeQuerySetMixin, generics.ListCreateAPIView):
     """Permet de consulter le mur public et de publier une idée"""
 
@@ -109,6 +144,25 @@ class IdeeListCreateView(IdeeQuerySetMixin, generics.ListCreateAPIView):
         serializer.save(auteur=self.request.user)
 
 
+@extend_schema_view(
+    get=extend_schema(
+        summary="Consulter mes idées",
+        description="Retourne les idées de l'utilisateur connecté.",
+        parameters=[
+            OpenApiParameter(
+                name="archivee",
+                type=OpenApiTypes.BOOL,
+                location=OpenApiParameter.QUERY,
+                required=False,
+                description=(
+                    "true pour les idées archivées, "
+                    "false pour les idées actives. "
+                    "Sans filtre, toutes les idées sont retournées."
+                )
+            ),
+        ]
+    )
+)
 class MesIdeesView(IdeeQuerySetMixin, generics.ListAPIView):
     """Retourne les publications de l'utilisateur connecté."""
 
@@ -157,6 +211,20 @@ class LikeView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        summary="Ajouter un like à une idée",
+        description="Permet à un utilisateur connecté de liker une idée active.",
+        request=None,
+        responses={
+            201: OpenApiResponse(
+                response=OpenApiTypes.OBJECT,
+                description="Like ajouté avec succès."
+            ),
+            400: OpenApiResponse(description="Idée déjà likée."),
+            401: OpenApiResponse(description="Authentification requise."),
+            404: OpenApiResponse(description="Idée inexistante ou archivée."),
+        }
+    )
     def post(self, request, pk):
         """Ajoute un like à une idée non archivée."""
 
@@ -179,6 +247,16 @@ class LikeView(APIView):
             status=status.HTTP_201_CREATED
         )
 
+    @extend_schema(
+        summary="Retirer un like",
+        description="Permet à un utilisateur de retirer son propre like.",
+        request=None,
+        responses={
+            204: OpenApiResponse(description="Like retiré avec succès."),
+            401: OpenApiResponse(description="Authentification requise."),
+            404: OpenApiResponse(description="Idée ou like introuvable."),
+        }
+    )
     def delete(self, request, pk):
         """Supprime uniquement le like de l'utilisateur connecté."""
 

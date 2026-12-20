@@ -90,7 +90,7 @@ class IdeeSerializer(serializers.ModelSerializer):
 
         return attrs
 
-    def get_est_auteur(self, obj):
+    def get_est_auteur(self, obj) -> bool:
         """Vérifie si l'idée appartient à l'utilisateur connecté."""
 
         request = self.context.get('request')
