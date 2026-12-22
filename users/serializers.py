@@ -21,6 +21,8 @@ class RegisterSerializer(serializers.ModelSerializer):
 
         # Exclure le mot de passe des réponses JSON de l'API
         extra_kwargs = {
+            # L'unicité est déjà vérifiée dans validate_email()
+            'email': {'validators': []},
             'password': {'write_only': True}
         }
 
