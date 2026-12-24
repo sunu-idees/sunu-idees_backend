@@ -154,6 +154,18 @@ SIMPLE_JWT = {
     'AUTH_HEADER_TYPES': ('Bearer',),
 }
 
+# Configuration du cookie contenant le refresh token JWT.
+JWT_REFRESH_COOKIE = {
+    'key': 'sunu_refresh',
+    'httponly': True,
+    'secure': not DEBUG,
+    'samesite': 'Lax',
+    'path': '/api/auth/',
+    'max_age': int(
+        SIMPLE_JWT['REFRESH_TOKEN_LIFETIME'].total_seconds()
+    ),
+}
+
 # Configuration du service de classification automatique des idées.
 OPENROUTER_API_KEY = os.getenv('OPENROUTER_API_KEY')
 OPENROUTER_MODEL = os.getenv('OPENROUTER_MODEL', 'openrouter/free')
@@ -170,6 +182,17 @@ CORS_ALLOWED_ORIGINS = [
     "http://localhost:4200",
     "http://127.0.0.1:4200",
 ]
+
+# Autoriser les échanges de cookies avec le frontend.
+CORS_ALLOW_CREDENTIALS = True
+
+# Origine Angular autorisée pour les requêtes CSRF locales.
+CSRF_TRUSTED_ORIGINS = [
+    "http://127.0.0.1:4200",
+] if DEBUG else []
+
+# Exiger HTTPS pour le cookie CSRF en production.
+CSRF_COOKIE_SECURE = not DEBUG
 
 # Configuration de la documentation OpenAPI
 SPECTACULAR_SETTINGS = {
