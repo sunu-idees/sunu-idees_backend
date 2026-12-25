@@ -224,3 +224,10 @@ SPECTACULAR_SETTINGS = {
         'url': 'https://github.com/Dadowatt',
     },
 }
+
+# Configurer le préfixe public du backend sur alwaysdata.
+if not DEBUG:
+    FORCE_SCRIPT_NAME = '/sunu-idees'
+
+    # Conserver le préfixe dans les endpoints de Swagger.
+    SPECTACULAR_SETTINGS['SCHEMA_PATH_PREFIX_INSERT'] = FORCE_SCRIPT_NAME
