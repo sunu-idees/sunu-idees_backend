@@ -1,4 +1,5 @@
-from rest_framework import generics
+from rest_framework import generics, serializers
+from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from .serializers import RegisterSerializer, ProfileSerializer
 
@@ -118,7 +119,15 @@ class LogoutView(APIView):
 
     authentication_classes = []
     permission_classes = [AllowAny]
-
+    @extend_schema(
+        request=None,
+        responses={
+            200: inline_serializer(
+                name="LogoutResponse",
+                fields={"message": serializers.CharField()},
+            ),
+        },
+    )
     def post(self, request, *args, **kwargs):
 
         # Récupérer le refresh token depuis le cookie.
