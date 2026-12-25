@@ -90,14 +90,15 @@ Vérifier ensuite [la liste des catégories](http://127.0.0.1:8000/api/categorie
 
 ## Routes de l’API
 
-Adresse locale de base : `http://127.0.0.1:8000/api/`. Les chemins ci-dessous sont relatifs à cette adresse.
+Les chemins du tableau sont relatifs à `http://127.0.0.1:8000/api/`.
 
 | Méthode | Chemin | Accès et fonction |
 | --- | --- | --- |
 | POST | `auth/register/` | Public · création de compte |
-| POST | `auth/login/` | Public · connexion par e-mail et mot de passe |
-| POST | `auth/refresh/` | Jeton de renouvellement · obtenir une nouvelle paire |
-| POST | `auth/logout/` | Jeton de renouvellement · le révoquer |
+| GET | `auth/csrf/` | Public · obtenir le jeton CSRF et son cookie |
+| POST | `auth/login/` | E-mail, mot de passe et CSRF · ouvrir une session |
+| POST | `auth/refresh/` | Cookie HttpOnly et CSRF · renouveler la session |
+| POST | `auth/logout/` | CSRF · révoquer le jeton de renouvellement présent et supprimer son cookie |
 | GET | `auth/profile/` | Membre · consulter son profil |
 | GET | `categories/` | Public · catégories actives |
 | GET | `idees/` | Public · mur des idées |
@@ -109,13 +110,15 @@ Adresse locale de base : `http://127.0.0.1:8000/api/`. Les chemins ci-dessous s
 
 ### Authentification
 
-L’inscription attend `first_name`, `last_name`, `email`, `password` et `confirm_password`. La connexion renvoie `access` et `refresh`. Envoyer le jeton d’accès sur les routes protégées avec l’en-tête suivant.
+L’inscription attend `first_name`, `last_name`, `email`, `password` et `confirm_password`. Pour tester ensuite la connexion avec un navigateur ou Postman, conserver les cookies entre les requêtes.
 
-```http
-Authorization: Bearer <access>
-```
+1. **Préparer le CSRF.** Envoyer `GET /api/auth/csrf/`. Conserver le cookie `csrftoken` et lire `csrfToken` dans le JSON. Transmettre cette valeur dans l’en-tête `X-CSRFToken` du prochain POST protégé.
+2. **Se connecter.** Envoyer `POST /api/auth/login/` avec `email` et `password`. Le JSON contient uniquement `access`. Django place le jeton de renouvellement dans le cookie HttpOnly `sunu_refresh`, limité au chemin `/api/auth/`. La connexion renouvelle également le secret CSRF.
+3. **Consulter le profil.** Envoyer `GET /api/auth/profile/` avec l’en-tête `Authorization: Bearer <access>`. Le jeton d’accès dure 15 minutes.
+4. **Renouveler la session.** Refaire l’étape 1 puis envoyer `POST /api/auth/refresh/` sans corps. Le navigateur transmet le cookie automatiquement si les requêtes incluent les cookies. Django renvoie un nouvel `access`, révoque le jeton de renouvellement utilisé et remplace le cookie. Chaque nouveau jeton de renouvellement est valable sept jours.
+5. **Se déconnecter.** Refaire l’étape 1 puis envoyer `POST /api/auth/logout/` sans corps. Django révoque le jeton de renouvellement valide et demande la suppression du cookie. Le client efface le profil et le jeton d’accès après confirmation. Un jeton d’accès déjà émis peut rester valide jusqu’à son expiration.
 
-Le jeton d’accès dure 15 minutes et le jeton de renouvellement 7 jours. Pour le renouvellement et la déconnexion, envoyer `{"refresh": "<refresh>"}` en JSON. Après chaque renouvellement, conserver la nouvelle paire car l’ancien jeton de renouvellement est révoqué. Un jeton d’accès déjà émis peut rester valide jusqu’à expiration.
+Les vues [LoginView, RefreshView et LogoutView](users/views.py) définissent ces échanges. Un renouvellement sans cookie valide renvoie `401`. Une requête protégée sans jeton CSRF valide renvoie `403`.
 
 ### Publier une idée
 
@@ -135,7 +138,7 @@ Pour choisir la catégorie, ajouter `categorie_id` avec un identifiant actif obt
 Le choix manuel évite l’appel à OpenRouter. À la création, si le champ `categorie_id` est absent et qu’une clé est configurée, le backend envoie le titre, la description et les catégories actives à OpenRouter. Éviter les informations personnelles dans les contributions.
 
 1. Le backend interroge le modèle principal et vérifie que sa réponse correspond à une catégorie active.
-2. En cas d’échec ou de réponse invalide, il essaie le routeur de modèles gratuits.
+2. En cas d’échec ou de réponse invalide, il essaie le modèle de secours si celui-ci est configuré.
 3. Si les deux essais échouent ou si la clé est absente, il cherche la catégorie active « Amélioration technique ».
 4. Si aucune catégorie ne peut être attribuée, l’API renvoie HTTP 400 et invite à sélectionner une catégorie.
 
@@ -152,7 +155,7 @@ Les listes paginées renvoient `count`, `next`, `previous` et `results`. Chaque 
 
 ## Connexion avec Angular
 
-Le backend accepte en développement les origines `http://localhost:4200` et `http://127.0.0.1:4200`. Configurer Angular pour appeler `http://127.0.0.1:8000/api/`. Les routes protégées exigent toujours un jeton JWT.
+Ouvrir le frontend sur `http://127.0.0.1:4200` et appeler `http://127.0.0.1:8000/api/`. En développement, Django fait confiance à cette origine pour la protection CSRF. Utiliser le même hôte pour les deux serveurs et activer `withCredentials: true` sur les requêtes CSRF, de connexion, de renouvellement et de déconnexion.
 
 ## Documentation interactive de l'API
 
@@ -162,9 +165,7 @@ La documentation est générée automatiquement avec drf-spectacular.
 - [Redoc](http://127.0.0.1:8000/api/redoc/)
 - [Schéma OpenAPI](http://127.0.0.1:8000/api/schema/)
 
-Swagger UI permet de consulter les endpoints, de tester les requêtes
-HTTP et de s'authentifier avec un access token JWT via le bouton
-Authorize.
+Le bouton **Authorize** permet de fournir le jeton d’accès aux opérations protégées par JWT. Pour tester les opérations qui utilisent les cookies et le CSRF, suivre la [procédure d’authentification](#authentification) dans le frontend ou Postman.
 
 ## Tests
 
@@ -176,11 +177,10 @@ python manage.py test users --keepdb
 python manage.py test idees --keepdb
 ```
 
-La suite comprend 35 tests. Les 15 tests de [users](users/tests.py) couvrent les comptes, le profil et les jetons. Les 20 tests de [idees](idees/tests.py) couvrent le mur, les droits, l’archivage, les interactions et le classement. Les appels IA sont simulés.
+La suite comprend **39 tests**. Les 19 tests de [users](users/tests.py) couvrent les comptes, le profil, les cookies HttpOnly, le CSRF et la révocation des jetons. Les 20 tests de [idees](idees/tests.py) couvrent le mur, les droits, l’archivage, les interactions et le classement. Les appels IA sont simulés.
 
 Si PostgreSQL refuse de créer la base de test, vérifier que `test_sunu_idees_db` existe et appartient à `sunu_idees_user`, puis relancer avec `--keepdb`. Garder `DB_NAME=sunu_idees_db` dans le fichier de développement.
 
-## Développée par :
+## Développeuse
 
-**Dado Watt**
-
+**Dado Watt** · [GitHub](https://github.com/Dadowatt)
