@@ -6,6 +6,14 @@ Sunu-Idées est une boîte à idées collaborative pour les communautés étudia
 
 [Frontend Angular](https://github.com/sunu-idees/sunu-idees_frontend) · [Installation](#installation-locale) · [Routes](#routes-de-lapi) · [Tests](#tests)
 
+## Application en ligne
+
+L’API REST de Sunu-Idées est déployée sur alwaysdata et communique avec le frontend Angular hébergé sur Netlify.
+
+- [Accéder à l’application](https://sunu-idees-1l5k.netlify.app/)
+- [Consulter la documentation Swagger](https://joj-news.alwaysdata.net/sunu-idees/api/docs/)
+- [Consulter les catégories au format JSON](https://joj-news.alwaysdata.net/sunu-idees/api/categories/)
+
 ## Fonctionnalités
 
 - Inscription par e-mail, connexion JWT, renouvellement des jetons et déconnexion.
@@ -90,7 +98,13 @@ Vérifier ensuite [la liste des catégories](http://127.0.0.1:8000/api/categorie
 
 ## Routes de l’API
 
-Les chemins du tableau sont relatifs à `http://127.0.0.1:8000/api/`.
+Les chemins du tableau sont relatifs à l’URL de base de chaque environnement.
+
+| Environnement | URL de base |
+| --- | --- |
+| Développement local | `http://127.0.0.1:8000/api/` |
+| Production — alwaysdata | `https://joj-news.alwaysdata.net/sunu-idees/api/` |
+| Production — proxy Netlify | `https://sunu-idees-1l5k.netlify.app/api/` |
 
 | Méthode | Chemin | Accès et fonction |
 | --- | --- | --- |
@@ -157,15 +171,76 @@ Les listes paginées renvoient `count`, `next`, `previous` et `results`. Chaque 
 
 Ouvrir le frontend sur `http://127.0.0.1:4200` et appeler `http://127.0.0.1:8000/api/`. En développement, Django fait confiance à cette origine pour la protection CSRF. Utiliser le même hôte pour les deux serveurs et activer `withCredentials: true` sur les requêtes CSRF, de connexion, de renouvellement et de déconnexion.
 
+
+## Déploiement en production
+
+### Infrastructure
+
+| Composant | Configuration |
+| --- | --- |
+| Hébergement backend | alwaysdata |
+| Serveur d’application | Python WSGI |
+| Version de Python | 3.14 |
+| Base de données | PostgreSQL 17 |
+| Hébergement frontend | Netlify |
+| Communication frontend/backend | Reverse proxy Netlify |
+| Classification automatique | OpenRouter |
+| Protocole | HTTPS |
+
+### Configuration de production
+
+Le backend utilise des variables d’environnement pour distinguer la configuration locale de celle de production.
+
+| Variable | Rôle |
+| --- | --- |
+| `DEBUG` | Désactiver le mode débogage en production avec `False` |
+| `DJANGO_HOST` | Définir l’hôte autorisé par Django |
+| `SUNU_ORIGIN` | Définir l’origine du frontend autorisée pour les requêtes CSRF |
+| `SECRET_KEY` | Fournir la clé secrète de Django |
+| `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` | Configurer la connexion PostgreSQL |
+| `OPENROUTER_API_KEY` | Authentifier les appels à OpenRouter |
+
+Les informations sensibles sont conservées dans un fichier `.env` exclu du dépôt Git.
+
+### Communication avec le frontend
+
+Le frontend Angular utilise des chemins relatifs commençant par `/api/`.
+
+Netlify transmet ces requêtes au backend Django hébergé sur alwaysdata grâce à un reverse proxy.
+
+Cette architecture permet au navigateur de communiquer avec l’API depuis la même origine que le frontend et de conserver le fonctionnement des cookies HttpOnly et de la protection CSRF.
+
+Le préfixe `/sunu-idees` est pris en compte par Django et Swagger grâce à la configuration `FORCE_SCRIPT_NAME`.
+
+### Sécurité en production
+
+- Désactivation du mode débogage.
+- Redirection des requêtes HTTP vers HTTPS.
+- Restriction des hôtes et des origines autorisées.
+- Protection CSRF des opérations sensibles d’authentification.
+- Stockage du jeton de renouvellement dans un cookie HttpOnly et Secure.
+- Rotation et révocation des jetons de renouvellement.
+- Utilisation de noms de cookies spécifiques à Sunu-Idées pour éviter les conflits avec les autres applications hébergées sur le même domaine.
+
 ## Documentation interactive de l'API
 
 La documentation est générée automatiquement avec drf-spectacular.
+
+### En production
+
+- [Swagger UI](https://joj-news.alwaysdata.net/sunu-idees/api/docs/)
+- [Redoc](https://joj-news.alwaysdata.net/sunu-idees/api/redoc/)
+- [Schéma OpenAPI](https://joj-news.alwaysdata.net/sunu-idees/api/schema/)
+
+### En développement local
 
 - [Swagger UI](http://127.0.0.1:8000/api/docs/)
 - [Redoc](http://127.0.0.1:8000/api/redoc/)
 - [Schéma OpenAPI](http://127.0.0.1:8000/api/schema/)
 
-Le bouton **Authorize** permet de fournir le jeton d’accès aux opérations protégées par JWT. Pour tester les opérations qui utilisent les cookies et le CSRF, suivre la [procédure d’authentification](#authentification) dans le frontend ou Postman.
+Le bouton **Authorize** permet de fournir le jeton d’accès aux opérations protégées par JWT.
+
+Pour tester les opérations qui utilisent les cookies et le CSRF, suivre la [procédure d’authentification](#authentification) dans le frontend ou Postman.
 
 ## Tests
 
